@@ -1,0 +1,43 @@
+name: Build MOBA test APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - name: Install SDK components
+        run: sdkmanager "platforms;android-36" "platforms;android-36.1" "build-tools;36.1.0" "ndk;26.3.11579264" "cmake;3.22.1"
+      - name: Apply MOBA patch and isolate test app
+        run: |
+          python3 - <<'PYCODE'
+          import zipfile, pathlib
+          with zipfile.ZipFile('MOBA-controls-patch.zip') as z:
+              for n in z.namelist():
+                  if n.startswith('W3AndroidEngine-main/') and n.endswith('.java'):
+                      p = pathlib.Path(n.split('/',1)[1])
+                      if not p.is_file(): raise RuntimeError(f'Missing upstream file: {p}')
+                      p.write_bytes(z.read(n))
+          p = pathlib.Path('android/build.gradle')
+          s = p.read_text()
+          old = 'applicationId = "com.etheller.warsmash.android"'
+          assert old in s
+          s = s.replace(old, 'applicationId = "com.etheller.warsmash.android.moba"')
+          p.write_text(s)
+          PYCODE
+      - name: Build debug APK
+        run: bash gradlew :android:assembleDebug --stacktrace
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Warsmash-MOBA-V1
+          path: android/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
