@@ -1,3 +1,4 @@
+rootProject.name = 'W3AndroidEngine-MOBA'
 include 'desktop', 'core', 'server', 'shared', 'fdfparser', 'jassparser', 'android', 'lua'
 
 // The game data packer is a library of its own, pinned by version in build.gradle. To work against a checkout of it,
