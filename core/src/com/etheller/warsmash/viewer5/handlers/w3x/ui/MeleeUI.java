@@ -343,7 +343,7 @@ public class MeleeUI implements CUnitStateListener, CommandButtonListener, Comma
     }
     void arenaCastAt(final int x, final int y, final float wx, final float wy) {
         this.input.arenaCastAt(x, y, wx, wy);
-        if (this.activeCommand == null) this.arenaSkillGraceUntil = TimeUtils.millis() + 300;
+        if (this.activeCommand == null) this.arenaSkillGraceUntil = TimeUtils.millis() + 450;
     }
     private List<CUnit> stickUnits = Collections.emptyList();
 	private float stickAnchorX;
@@ -372,6 +372,11 @@ public class MeleeUI implements CUnitStateListener, CommandButtonListener, Comma
 	private boolean heroAway;
 	/** The Hero Arena camera keeps to the hero since the player last acted with it, until a swipe moves it away. */
 	boolean arenaFollow;
+	private long arenaReturnAt;
+	void arenaManualPan() {
+		this.arenaFollow = false;
+		this.arenaReturnAt = arenaSchemeOn() ? TimeUtils.millis() + 5000L : 0L;
+	}
 	private SetPoint hovertipSetPoint;
 	private final Rectangle hovertipClipTemp = new Rectangle();
 	private final Rectangle topHudTemp = new Rectangle();
@@ -2372,7 +2377,7 @@ public class MeleeUI implements CUnitStateListener, CommandButtonListener, Comma
 	@Override
 	public void touchScroll(final float right, final float up) {
 		if ((right != 0) || (up != 0)) {
-			this.arenaFollow = false;
+			arenaManualPan();
 		}
 		this.cameraManager.touchScroll(right, up);
 	}
@@ -3223,7 +3228,7 @@ public class MeleeUI implements CUnitStateListener, CommandButtonListener, Comma
 
 	/** A unit the player gave an order or selected: the hero of the Hero Arena scheme takes the camera back. */
 	private void arenaUnitActed(final int unitHandleId) {
-		if (!this.arenaOwnOrder && !this.stickDriving && !this.arenaFollow && arenaSchemeOn()) {
+		if (this.arenaReturnAt == 0 && !this.arenaOwnOrder && !this.stickDriving && !this.arenaFollow && arenaSchemeOn()) {
 			final CUnit hero = arenaHero();
 			if ((hero != null) && !hero.isDead() && (hero.getHandleId() == unitHandleId)) {
 				this.arenaFollow = true;
@@ -3501,6 +3506,7 @@ public class MeleeUI implements CUnitStateListener, CommandButtonListener, Comma
 		}
 		chooseArenaHero(hero);
 		if (hero == arenaHero()) {
+			this.arenaReturnAt = 0;
 			this.arenaFollow = true;
 		}
 	}
@@ -3510,6 +3516,13 @@ public class MeleeUI implements CUnitStateListener, CommandButtonListener, Comma
 	 * camera a script ties to a unit is left to the script.
 	 */
 	private void followArenaHero() {
+		if (!arenaSchemeOn()) { this.arenaReturnAt = 0; return; }
+		if (this.arenaReturnAt != 0) {
+			if (this.allowDrag && this.draggingMouseButton == Input.Buttons.MIDDLE) { this.arenaReturnAt = TimeUtils.millis() + 5000L; return; }
+			if (TimeUtils.millis() < this.arenaReturnAt || this.cameraManager.getTargetControllerUnit() != null || (this.arenaHud != null && this.arenaHud.skillAiming())) return;
+			this.arenaReturnAt = 0;
+			this.arenaFollow = true;
+		}
 		if (!this.arenaFollow) {
 			return;
 		}
