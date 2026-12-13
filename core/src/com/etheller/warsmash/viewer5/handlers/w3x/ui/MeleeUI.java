@@ -334,7 +334,18 @@ public class MeleeUI implements CUnitStateListener, CommandButtonListener, Comma
 	private ThumbRingView ringView;
 	private ArenaSkin arenaSkin;
 	private HeroStick stick;
-	private List<CUnit> stickUnits = Collections.emptyList();
+	private long arenaSkillGraceUntil;
+    void arenaCancelSkillAim() {
+        this.activeCommand = null;
+        this.activeCommandUnit = null;
+        this.activeCommandOrderId = -1;
+        this.commands.clearAndRepopulateCommandCard();
+    }
+    void arenaCastAt(final int x, final int y, final float wx, final float wy) {
+        this.input.arenaCastAt(x, y, wx, wy);
+        if (this.activeCommand == null) this.arenaSkillGraceUntil = TimeUtils.millis() + 300;
+    }
+    private List<CUnit> stickUnits = Collections.emptyList();
 	private float stickAnchorX;
 	private float stickAnchorY;
 	private CUnit arenaChosenHero;
@@ -1180,7 +1191,10 @@ public class MeleeUI implements CUnitStateListener, CommandButtonListener, Comma
 			}
 			else {
 				this.commands.setCursorState(MenuCursorState.TARGET_CURSOR);
-				this.activeCommand.visit(this.commands.cursorTargetSetupVisitor.reset(baseMouseX, baseMouseY));
+				if (this.arenaHud != null) this.arenaHud.refreshSkillAim();
+                this.activeCommand.visit(this.commands.cursorTargetSetupVisitor.reset(
+                    this.arenaHud != null && this.arenaHud.skillAiming() ? this.arenaHud.skillScreenX() : baseMouseX,
+                    this.arenaHud != null && this.arenaHud.skillAiming() ? this.arenaHud.skillScreenY() : baseMouseY));
 			}
 		}
 		else {
@@ -2982,6 +2996,7 @@ public class MeleeUI implements CUnitStateListener, CommandButtonListener, Comma
 
 				@Override
 				public boolean busy() {
+                    if (TimeUtils.millis() < MeleeUI.this.arenaSkillGraceUntil) return true;
 					for (final CUnit unit : MeleeUI.this.stickUnits) {
 						if (isCarryingOutSpell(unit)) {
 							return true;
