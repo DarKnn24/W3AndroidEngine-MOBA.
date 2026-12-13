@@ -1193,7 +1193,24 @@ final class MeleeUIInput {
 	}
 
 	/** Gives the picked command its point order at clickLocationTemp, the world click or the minimap click alike. */
-	private void issueActiveCommandAtClickLocation(final boolean shiftDown) {
+	void arenaCastAt(final int x, final int y, final float targetX, final float targetY) {
+        if (this.ui.activeCommand == null || this.ui.activeCommandUnit == null || this.ui.draggingItem != null || !Float.isFinite(targetX) || !Float.isFinite(targetY)) return;
+        MeleeUI.clickLocationTemp.set(targetX, targetY, this.ui.war3MapViewer.terrain.getGroundHeight(targetX, targetY));
+        final AbilityPointTarget point = new AbilityPointTarget(targetX, targetY);
+        final ExternStringMsgTargetCheckReceiver<AbilityPointTarget> receiver = ExternStringMsgTargetCheckReceiver.getInstance();
+        receiver.reset();
+        this.ui.activeCommand.checkCanTarget(this.ui.war3MapViewer.simulation, this.ui.activeCommandUnit.getSimulationUnit(), this.ui.localPlayer.getId(), this.ui.activeCommandOrderId, false, point, receiver);
+        if (receiver.getTarget() != null) {
+            issueActiveCommandAtClickLocation(false);
+            return;
+        }
+        if (x < 0 || y < 0 || x >= this.ui.war3MapViewer.canvas.getWidth() || y >= this.ui.war3MapViewer.canvas.getHeight()) return;
+        this.ui.commands.activeCommandUnitTargetFilter.reset();
+        final RenderWidget picked = this.ui.war3MapViewer.rayPickUnit(x, this.ui.war3MapViewer.canvas.getHeight() - y, this.ui.commands.activeCommandUnitTargetFilter);
+        if (picked != null) this.ui.commands.useActiveCommandOnUnit(false, picked);
+    }
+
+    private void issueActiveCommandAtClickLocation(final boolean shiftDown) {
 		clickLocationTemp2.set(MeleeUI.clickLocationTemp.x, MeleeUI.clickLocationTemp.y);
 
 		if (this.ui.draggingItem != null) {
