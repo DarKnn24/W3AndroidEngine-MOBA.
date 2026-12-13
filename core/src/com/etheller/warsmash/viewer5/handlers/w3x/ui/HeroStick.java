@@ -11,13 +11,13 @@ package com.etheller.warsmash.viewer5.handlers.w3x.ui;
  */
 final class HeroStick {
 	/** How far ahead of the hero the move order points, in world units. */
-	static final float LOOKAHEAD = 360f;
+	static final float LOOKAHEAD = 480f;
 	/** The turn of the direction that gives a new order, in degrees. */
-	static final float TURN_DEGREES = 15f;
+	static final float TURN_DEGREES = 12f;
 	/** The shortest time between two orders, however the direction turns. */
-	static final long MIN_GAP_MS = 120;
+	static final long MIN_GAP_MS = 80;
 	/** The age at which the order is given again whatever the direction. */
-	static final long REISSUE_MS = 280;
+	static final long REISSUE_MS = 450;
 	/** The turn of the direction that takes the hero away from an order given otherwise, in degrees. */
 	static final float BUSY_TURN_DEGREES = 60f;
 
@@ -39,6 +39,7 @@ final class HeroStick {
 
 	private final Orders orders;
 	private boolean moving;
+	private boolean deferredBySpell;
 	private float lastX;
 	private float lastY;
 	private long lastMs;
@@ -56,27 +57,34 @@ final class HeroStick {
 	 */
 	void update(final long nowMs, final float dirX, final float dirY, final float heroX, final float heroY) {
 		final float length = (float) Math.sqrt((dirX * dirX) + (dirY * dirY));
-		if (length <= 0f) {
+		if (!Float.isFinite(length) || !Float.isFinite(heroX) || !Float.isFinite(heroY) || length <= 0f) {
 			release();
 			return;
 		}
 		final float x = dirX / length;
 		final float y = dirY / length;
+		final boolean busy = this.orders.busy();
+		if (busy && !this.moving) {
+			this.deferredBySpell = true;
+			return;
+		}
 		if (this.moving) {
 			final float cos = (x * this.lastX) + (y * this.lastY);
 			final long age = nowMs - this.lastMs;
-			if (age < MIN_GAP_MS) {
+			if (busy) this.deferredBySpell = true;
+			if (!(this.deferredBySpell && !busy) && age >= 0 && age < MIN_GAP_MS) {
 				return;
 			}
-			if (this.orders.busy()) {
+			if (busy) {
 				if (cos >= (float) Math.cos(Math.toRadians(BUSY_TURN_DEGREES))) {
 					return;
 				}
 			}
-			else if ((cos >= (float) Math.cos(Math.toRadians(TURN_DEGREES))) && (age < REISSUE_MS)) {
+			else if (!this.deferredBySpell && (cos >= (float) Math.cos(Math.toRadians(TURN_DEGREES))) && (age >= 0 && age < REISSUE_MS)) {
 				return;
 			}
 		}
+		this.deferredBySpell = false;
 		this.moving = true;
 		this.lastX = x;
 		this.lastY = y;
@@ -86,6 +94,7 @@ final class HeroStick {
 
 	/** The finger let go or came back to the middle: the hero stops, if the stick had it moving and nothing else. */
 	void release() {
+		this.deferredBySpell = false;
 		if (this.moving) {
 			this.moving = false;
 			if (!this.orders.busy()) {
