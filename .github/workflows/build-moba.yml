@@ -4,7 +4,7 @@ name: Build MOBA test APK
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, moba-v4-safety-ci]
 
 permissions:
   contents: read
@@ -74,6 +74,8 @@ jobs:
                       if not p.is_file():
                           raise RuntimeError(f'Missing upstream file: {p}')
 
+                      if n.endswith('/HeroStick.java') and '${{ github.ref_name }}' == 'moba-v4-safety-ci':
+                          continue
                       p.write_bytes(z.read(n))
                       print(f'Patched: {p}')
                       count += 1
@@ -101,7 +103,7 @@ jobs:
       - name: Upload compiled APK
         uses: actions/upload-artifact@v4
         with:
-          name: Warsmash-MOBA-V1
+          name: Warsmash-MOBA-${{ github.ref_name }}
           path: android/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           
