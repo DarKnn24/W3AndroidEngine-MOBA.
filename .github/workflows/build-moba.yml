@@ -74,7 +74,7 @@ jobs:
                       if not p.is_file():
                           raise RuntimeError(f'Missing upstream file: {p}')
 
-                      if n.endswith('/HeroStick.java') and '${{ github.ref_name }}' == 'moba-v4-safety-ci':
+                      if p.name in {'HeroStick.java', 'MeleeUI.java', 'MeleeUIInput.java', 'HeroArenaHud.java'} and '${{ github.ref_name }}' == 'moba-v4-safety-ci':
                           continue
                       p.write_bytes(z.read(n))
                       print(f'Patched: {p}')
@@ -90,15 +90,34 @@ jobs:
 
           assert old in s, 'Application ID not found'
 
-          p.write_text(s.replace(old, new))
+          p.write_text(s.replace(old, new).replace('versionCode = 5359', 'versionCode = 5360').replace('versionName = "0.5.359"', 'versionName = "0.5.360-moba"'))
 
           print(f'Successfully patched {count} Java files')
           PYCODE
+
+      - name: Restore existing APK signing key if supplied
+        env:
+          MOBA_KEY: ${{ secrets.MOBA_DEBUG_KEYSTORE_BASE64 }}
+        shell: bash
+        run: |
+          mkdir -p "$HOME/.android"
+          if [ -n "$MOBA_KEY" ]; then
+            printf '%s' "$MOBA_KEY" | base64 --decode > "$HOME/.android/debug.keystore"
+            chmod 600 "$HOME/.android/debug.keystore"
+          else
+            echo "::warning::No persistent signing key configured. APK may not update existing installations."
+          fi
 
       - name: Build debug APK
         run: |
           chmod +x gradlew
           ./gradlew :android:assembleDebug --stacktrace
+
+      - name: Record APK signing certificate
+        run: |
+          for apk in android/build/outputs/apk/debug/*.apk; do
+            "$ANDROID_HOME/build-tools/36.1.0/apksigner" verify --print-certs "$apk"
+          done
 
       - name: Upload compiled APK
         uses: actions/upload-artifact@v4
