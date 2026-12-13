@@ -234,13 +234,13 @@ final class HeroArenaHud implements Disposable {
             range = ((com.etheller.warsmash.viewer5.handlers.w3x.simulation.abilities.skills.CAbilitySpellBase)this.ui.activeCommand).getCastRange();
         else if (this.ui.activeCommand instanceof com.etheller.warsmash.viewer5.handlers.w3x.simulation.abilities.CAbilityRangedView)
             range = ((com.etheller.warsmash.viewer5.handlers.w3x.simulation.abilities.CAbilityRangedView)this.ui.activeCommand).getCastRange();
-        if (!Float.isFinite(range) || range <= 0) return;
+        if (!Float.isFinite(range) || range <= 0) range = 600f;
         final float distance = range * Math.min(1f, length / dp(90));
         this.skillWorld[0] = this.skillCaster.getX() + wx / norm * distance;
         this.skillWorld[1] = this.skillCaster.getY() + wy / norm * distance;
         this.skillWorld[2] = this.ui.war3MapViewer.terrain.getGroundHeight(this.skillWorld[0], this.skillWorld[1]);
         this.ui.worldToScreen(this.skillWorld, this.skillScreen);
-        this.skillValid = Float.isFinite(this.skillScreen[0]) && Float.isFinite(this.skillScreen[1]);
+        this.skillValid = Float.isFinite(this.skillWorld[0]) && Float.isFinite(this.skillWorld[1]) && Float.isFinite(this.skillScreen[0]) && Float.isFinite(this.skillScreen[1]);
         this.skillX = Math.round(this.skillScreen[0]);
         this.skillY = Math.round(this.skillScreen[1]);
     }
@@ -2137,7 +2137,10 @@ final class HeroArenaHud implements Disposable {
                 refreshSkillAim();
                 if (ownsSkillAim()) {
                     if (action != PointerEvent.Action.UP || Math.hypot(x - this.downX, y - this.downY) <= dp(SLOP_DP)) this.ui.arenaCancelSkillAim();
-                    else if (this.skillValid) this.ui.arenaCastAt(this.skillX, this.skillY, this.skillWorld[0], this.skillWorld[1]);
+                    else if (this.skillValid) {
+                        this.ui.arenaCastAt(this.skillX, this.skillY, this.skillWorld[0], this.skillWorld[1]);
+                        if (ownsSkillAim()) this.ui.arenaCancelSkillAim();
+                    } else this.ui.arenaCancelSkillAim();
                 }
                 this.skillAim = false; this.pointerId = -1; this.pressed = Part.NONE; this.pressedIndex = -1; this.tipShown = false;
                 return true;
