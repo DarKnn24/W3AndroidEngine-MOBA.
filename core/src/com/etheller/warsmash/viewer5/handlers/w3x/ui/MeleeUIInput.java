@@ -855,7 +855,7 @@ final class MeleeUIInput {
 				rightClickMoveTo(worldPoint.x, worldPoint.y);
 				return true;
 			}
-			this.ui.arenaFollow = false;
+			this.ui.arenaManualPan();
 			this.ui.cameraManager.jumpTo(worldPoint.x, worldPoint.y);
 			return true;
 		}
@@ -1032,7 +1032,7 @@ final class MeleeUIInput {
 					this.ui.allowDrag = true;
 					this.ui.draggingMouseButton = button;
 					if (button == Input.Buttons.MIDDLE) {
-						this.ui.arenaFollow = false;
+						this.ui.arenaManualPan();
 					}
 				}
 			}
@@ -1847,7 +1847,7 @@ final class MeleeUIInput {
 				&& !this.ui.isMinimapCovered(MeleeUI.screenCoordsVector.x, MeleeUI.screenCoordsVector.y)) {
 			final Vector2 worldPoint = this.ui.meleeUIMinimap.getWorldPointFromScreen(MeleeUI.screenCoordsVector.x,
 					MeleeUI.screenCoordsVector.y);
-			this.ui.arenaFollow = false;
+			this.ui.arenaManualPan();
 			this.ui.cameraManager.jumpTo(worldPoint.x, worldPoint.y);
 		}
 		else {
@@ -1861,7 +1861,7 @@ final class MeleeUIInput {
 				this.ui.war3MapViewer.getClickLocationOnZPlane(MeleeUI.clickLocationTemp, screenX, (int) worldScreenY,
 						this.ui.lastMouseDragStart.z);
 				if (this.ui.draggingMouseButton == Input.Buttons.MIDDLE) {
-					this.ui.arenaFollow = false;
+					this.ui.arenaManualPan();
 					this.ui.cameraManager.stopPan();
 					// The picked point moves with the camera, so the finger's own travel is what is left after taking
 					// that out; scaling the picked point itself would only change how fast the grab settles.
