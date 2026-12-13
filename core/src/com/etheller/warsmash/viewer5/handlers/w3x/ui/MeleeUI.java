@@ -3029,13 +3029,14 @@ public class MeleeUI implements CUnitStateListener, CommandButtonListener, Comma
 			}
 		}
 		final CUnit anchor = driven.get(0);
-		this.arenaFollow = true;
 		final float centerX = this.uiViewport.getScreenX() + (this.uiViewport.getScreenWidth() / 2);
-		final float centerY = this.uiViewport.getScreenY() + (this.uiViewport.getScreenHeight() / 2);
+		final float centerY = Gdx.graphics.getHeight() - this.uiViewport.getScreenY() - this.uiViewport.getScreenHeight() / 2f;
 		this.stickPoint[0] = 0;
 		this.stickPointB[0] = 0;
 		screenToWorld(Math.round(centerX), Math.round(centerY), this.stickPoint);
-		screenToWorld(Math.round(centerX + (right * 200)), Math.round(centerY - (up * 200)), this.stickPointB);
+		final float lean = (float) Math.hypot(right, up);
+		final float scale = lean > 0 ? 200f / lean : 0f;
+		screenToWorld(Math.round(centerX + right * scale), Math.round(centerY - up * scale), this.stickPointB);
 		this.stickAnchorX = anchor.getX();
 		this.stickAnchorY = anchor.getY();
 		this.stick.update(TimeUtils.millis(), this.stickPointB[0] - this.stickPoint[0],
@@ -3207,7 +3208,7 @@ public class MeleeUI implements CUnitStateListener, CommandButtonListener, Comma
 
 	/** A unit the player gave an order or selected: the hero of the Hero Arena scheme takes the camera back. */
 	private void arenaUnitActed(final int unitHandleId) {
-		if (!this.arenaFollow && arenaSchemeOn()) {
+		if (!this.arenaOwnOrder && !this.stickDriving && !this.arenaFollow && arenaSchemeOn()) {
 			final CUnit hero = arenaHero();
 			if ((hero != null) && !hero.isDead() && (hero.getHandleId() == unitHandleId)) {
 				this.arenaFollow = true;
