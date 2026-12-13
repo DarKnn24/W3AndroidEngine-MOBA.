@@ -190,6 +190,60 @@ final class HeroArenaHud implements Disposable {
 	private final int[] minionCount = new int[ArenaHudLayout.MINION_SLOTS];
 	/** While a finger dragged from a minion's button aims: the skill or the unit type of the group it orders. */
 	private boolean minionAim;
+    private boolean skillAim, skillValid;
+    private int skillHandle, skillOrder, skillX, skillY;
+    private float skillDragX, skillDragY;
+    private CUnit skillCaster;
+    private final float[] skillOrigin = new float[3], skillDirection = new float[3], skillWorld = new float[3], skillScreen = new float[2];
+    private boolean ownsSkillAim() {
+        return this.ui.activeCommand != null && this.ui.activeCommandUnit != null
+            && this.ui.activeCommandUnit.getSimulationUnit() == this.skillCaster
+            && this.ui.activeCommand.getHandleId() == this.skillHandle && this.ui.activeCommandOrderId == this.skillOrder;
+    }
+    boolean skillAiming() { return this.skillAim && this.skillValid && ownsSkillAim(); }
+    int skillScreenX() { return this.skillX; }
+    int skillScreenY() { return this.skillY; }
+    private boolean beginSkillAim() {
+        if (this.pressed != Part.ABILITY || this.pressedIndex < 0 || this.pressedIndex >= this.slots.length || this.builtUnit == null || this.builtUnit.isDead() || this.ui.activeCommand != null) return false;
+        final Slot slot = this.slots[this.pressedIndex];
+        if (!slot.usable || slot.orderId == 0 || (slot.learnable && onPlus(this.layout.abilities[this.pressedIndex], this.downX, this.downY))) return false;
+        final CAbility ability = this.ui.war3MapViewer.simulation.getAbility(slot.abilityHandleId);
+        if (ability == null || !ability.needsTargetFromCommandCard(slot.orderId)) return false;
+        this.skillCaster = this.builtUnit;
+        this.skillHandle = slot.abilityHandleId;
+        this.skillOrder = slot.orderId;
+        this.ui.commands.onClick(this.skillHandle, this.skillOrder, false);
+        this.skillAim = ownsSkillAim();
+        return this.skillAim;
+    }
+    void refreshSkillAim() {
+        this.skillValid = false;
+        if (!this.skillAim || !ownsSkillAim() || this.skillCaster.isDead() || this.skillCaster.isHidden()) return;
+        final float dx = this.skillDragX - this.downX, dy = this.skillDragY - this.downY;
+        final float length = (float) Math.hypot(dx, dy);
+        if (!Float.isFinite(length) || length < 1f) return;
+        final float cx = this.ui.uiViewport.getScreenX() + this.ui.uiViewport.getScreenWidth() * .5f;
+        final float cy = Gdx.graphics.getHeight() - this.ui.uiViewport.getScreenY() - this.ui.uiViewport.getScreenHeight() * .5f;
+        this.ui.screenToWorld(Math.round(cx), Math.round(cy), this.skillOrigin);
+        this.ui.screenToWorld(Math.round(cx + dx * 100f / length), Math.round(cy - dy * 100f / length), this.skillDirection);
+        final float wx = this.skillDirection[0] - this.skillOrigin[0], wy = this.skillDirection[1] - this.skillOrigin[1];
+        final float norm = (float) Math.hypot(wx, wy);
+        if (!Float.isFinite(norm) || norm < .001f) return;
+        float range = 0;
+        if (this.ui.activeCommand instanceof com.etheller.warsmash.viewer5.handlers.w3x.simulation.abilities.skills.CAbilitySpellBase)
+            range = ((com.etheller.warsmash.viewer5.handlers.w3x.simulation.abilities.skills.CAbilitySpellBase)this.ui.activeCommand).getCastRange();
+        else if (this.ui.activeCommand instanceof com.etheller.warsmash.viewer5.handlers.w3x.simulation.abilities.CAbilityRangedView)
+            range = ((com.etheller.warsmash.viewer5.handlers.w3x.simulation.abilities.CAbilityRangedView)this.ui.activeCommand).getCastRange();
+        if (!Float.isFinite(range) || range <= 0) return;
+        final float distance = range * Math.min(1f, length / dp(90));
+        this.skillWorld[0] = this.skillCaster.getX() + wx / norm * distance;
+        this.skillWorld[1] = this.skillCaster.getY() + wy / norm * distance;
+        this.skillWorld[2] = this.ui.war3MapViewer.terrain.getGroundHeight(this.skillWorld[0], this.skillWorld[1]);
+        this.ui.worldToScreen(this.skillWorld, this.skillScreen);
+        this.skillValid = Float.isFinite(this.skillScreen[0]) && Float.isFinite(this.skillScreen[1]);
+        this.skillX = Math.round(this.skillScreen[0]);
+        this.skillY = Math.round(this.skillScreen[1]);
+    }
 	private War3ID aimSkill;
 	private War3ID aimType;
 	private final float[] fan = new float[FAN_SEGMENTS * 20];
@@ -2040,7 +2094,13 @@ final class HeroArenaHud implements Disposable {
 				this.window.drag(x, y);
 				return true;
 			}
-			if (!this.minionAim && this.tipShown && !onPressed(x, y) && startMinionAim()) {
+			if (!this.skillAim && !this.tipShown && Math.hypot(x - this.downX, y - this.downY) > dp(SLOP_DP)) beginSkillAim();
+            if (this.skillAim) {
+                this.skillDragX = x; this.skillDragY = y;
+                refreshSkillAim();
+                return true;
+            }
+            if (!this.minionAim && this.tipShown && !onPressed(x, y) && startMinionAim()) {
 				this.tipShown = false;
 			}
 			if (this.minionAim) {
@@ -2072,8 +2132,18 @@ final class HeroArenaHud implements Disposable {
 			if (pointer != this.pointerId) {
 				return false;
 			}
-			final Part part = this.pressed;
-			final int index = this.pressedIndex;
+			if (this.skillAim) {
+                this.skillDragX = x; this.skillDragY = y;
+                refreshSkillAim();
+                if (ownsSkillAim()) {
+                    if (action != PointerEvent.Action.UP || Math.hypot(x - this.downX, y - this.downY) <= dp(SLOP_DP)) this.ui.arenaCancelSkillAim();
+                    else if (this.skillValid) this.ui.arenaCastAt(this.skillX, this.skillY, this.skillWorld[0], this.skillWorld[1]);
+                }
+                this.skillAim = false; this.pointerId = -1; this.pressed = Part.NONE; this.pressedIndex = -1; this.tipShown = false;
+                return true;
+            }
+            final Part part = this.pressed;
+            final int index = this.pressedIndex;
 			final boolean wasTip = this.tipShown;
 			this.pointerId = -1;
 			this.pressed = Part.NONE;
@@ -2307,6 +2377,8 @@ final class HeroArenaHud implements Disposable {
 
 	/** Lets go of a finger held on the console, as when the scheme is left. */
 	void cancelPointer() {
+        if (this.skillAim && ownsSkillAim()) this.ui.arenaCancelSkillAim();
+        this.skillAim = false;
 		this.pointerId = -1;
 		this.pressed = Part.NONE;
 		this.pressedIndex = -1;
