@@ -64,15 +64,14 @@ final class HeroStick {
 		final float x = dirX / length;
 		final float y = dirY / length;
 		final boolean busy = this.orders.busy();
-		if (busy && !this.moving) {
+		if (busy) {
 			this.deferredBySpell = true;
 			return;
 		}
 		if (this.moving) {
 			final float cos = (x * this.lastX) + (y * this.lastY);
 			final long age = nowMs - this.lastMs;
-			if (busy) this.deferredBySpell = true;
-			if (!(this.deferredBySpell && !busy) && age >= 0 && age < MIN_GAP_MS) {
+						if (!(this.deferredBySpell && !busy) && age >= 0 && age < MIN_GAP_MS) {
 				return;
 			}
 			if (busy) {
