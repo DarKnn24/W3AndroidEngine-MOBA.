@@ -1844,6 +1844,7 @@ final class MeleeUIInput {
 				this.ui.war3MapViewer.getClickLocationOnZPlane(MeleeUI.clickLocationTemp, screenX, (int) worldScreenY,
 						this.ui.lastMouseDragStart.z);
 				if (this.ui.draggingMouseButton == Input.Buttons.MIDDLE) {
+					this.ui.arenaFollow = false;
 					this.ui.cameraManager.stopPan();
 					// The picked point moves with the camera, so the finger's own travel is what is left after taking
 					// that out; scaling the picked point itself would only change how fast the grab settles.
